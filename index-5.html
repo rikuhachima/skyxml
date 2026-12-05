@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gambar → Shape Alight Motion (XML)</title>
+<style>
+:root{
+  --bg:#f6f6f3; --card:#ffffff; --text:#1d1d1b; --muted:#6b6b66; --line:#dcdcd6;
+  --accent:#0f9d74; --accent-text:#ffffff; --chip:#ecece7;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#14161d; --card:#1d202a; --text:#ececea; --muted:#9a9a95; --line:#2f3340;
+         --accent:#2fd4a0; --accent-text:#06231a; --chip:#262a36; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:16px 16px 48px}
+h1{font-size:1.35rem;margin:8px 0 4px}
+p.sub{margin:0 0 16px;color:var(--muted);font-size:.92rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:22px 12px;text-align:center;cursor:pointer;color:var(--muted)}
+.drop.has{border-style:solid}
+.drop strong{color:var(--text)}
+input[type=file]{display:none}
+.row{display:flex;gap:10px;align-items:center;margin:10px 0}
+.row label{flex:1;font-size:.92rem}
+.row .val{width:46px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{flex:1.4;accent-color:var(--accent)}
+input[type=number],select{background:var(--chip);color:var(--text);border:1px solid var(--line);
+  border-radius:8px;padding:7px 8px;font:inherit;width:96px}
+select{width:auto;max-width:60%}
+.check{display:flex;gap:8px;align-items:flex-start;margin:10px 0;font-size:.92rem}
+.check input{margin-top:4px;accent-color:var(--accent)}
+.check small{display:block;color:var(--muted)}
+details summary{cursor:pointer;font-weight:600;padding:2px 0}
+button{font:inherit;border:0;border-radius:10px;padding:12px 16px;cursor:pointer}
+button.main{background:var(--accent);color:var(--accent-text);font-weight:700;width:100%;font-size:1.02rem}
+button.alt{background:var(--chip);color:var(--text);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+.btns{display:flex;gap:10px;margin-top:10px}
+.btns button{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2 figure{margin:0}
+.grid2 figcaption{font-size:.8rem;color:var(--muted);margin-bottom:4px}
+canvas,img.thumb{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);display:block;
+  background:repeating-conic-gradient(#8883 0% 25%,#0000 0% 50%) 50%/16px 16px}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{background:var(--chip);border-radius:999px;padding:4px 10px;font-size:.84rem}
+.swatches{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.sw{width:26px;height:26px;border-radius:6px;border:1px solid var(--line)}
+#status{color:var(--muted);font-size:.9rem;margin-top:8px;min-height:1.3em}
+#status.err{color:#d6453d}
+.note{font-size:.84rem;color:var(--muted)}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Gambar → Shape Alight Motion</h1>
+  <p class="sub">Ubah logo/ikon/ilustrasi jadi file XML berisi shape (path) yang bisa dibuka di Alight Motion. Semua proses terjadi di browser kamu; gambar tidak diunggah ke mana pun.</p>
+
+  <div class="card">
+    <label class="drop" id="drop" for="file">
+      <div id="dropText"><strong>Pilih gambar</strong><br>PNG / JPG / WebP. Paling bagus: logo atau ikon dengan warna solid.</div>
+    </label>
+    <input type="file" id="file" accept="image/*">
+  </div>
+
+  <div class="card">
+    <details open>
+      <summary>Pengaturan utama</summary>
+      <div class="row"><label for="k">Jumlah warna</label><input type="range" id="k" min="2" max="16" value="6"><span class="val" id="kv">6</span></div>
+      <div class="row"><label for="eps">Penyederhanaan garis</label><input type="range" id="eps" min="3" max="30" value="10"><span class="val" id="epsv">1.0</span></div>
+      <div class="row"><label for="minArea">Abaikan bintik (px)</label><input type="range" id="minArea" min="0" max="200" value="15"><span class="val" id="minAreav">15</span></div>
+      <div class="check"><input type="checkbox" id="curve" checked><span>Kurva halus<small>Mati = semua sisi lurus (poligon).</small></span></div>
+      <div class="check"><input type="checkbox" id="removeBg"><span>Hapus warna latar<small>Warna paling dominan di tepi gambar tidak dibuat shape (latar jadi transparan).</small></span></div>
+      <div class="check"><input type="checkbox" id="group" checked><span>Grup untuk bentuk berlubang<small>Huruf/objek yang punya "lubang" (mis. O, A, D) dibungkus grup bersama shape lubangnya.</small></span></div>
+    </details>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Pengaturan lanjutan</summary>
+      <div class="row"><label for="detail">Resolusi kerja</label>
+        <select id="detail"><option value="300">300 px (cepat)</option><option value="450">450 px</option><option value="600" selected>600 px</option><option value="800">800 px</option><option value="1000">1000 px (lambat)</option></select></div>
+      <div class="row"><label for="smooth">Haluskan warna</label><input type="range" id="smooth" min="0" max="3" value="1"><span class="val" id="smoothv">1</span></div>
+      <div class="row"><label for="corner">Sudut dianggap lancip</label><input type="range" id="corner" min="15" max="90" value="40"><span class="val" id="cornerv">40°</span></div>
+      <div class="row"><label for="maxShapes">Maks. shape</label><input type="number" id="maxShapes" value="400" min="5" max="3000"></div>
+      <div class="row"><label for="W">Lebar kanvas</label><input type="number" id="W" value="1080" min="100" max="4000"></div>
+      <div class="row"><label for="H">Tinggi kanvas</label><input type="number" id="H" value="1350" min="100" max="4000"></div>
+      <div class="row"><label for="margin">Margin (px)</label><input type="number" id="margin" value="40" min="0" max="1000"></div>
+      <div class="row"><label for="dur">Durasi (ms)</label><input type="number" id="dur" value="3000" min="100" max="600000" step="100"></div>
+      <div class="row"><label for="sceneBg">Latar proyek</label>
+        <select id="sceneBg"><option value="#ff000000">Hitam</option><option value="#ffffffff">Putih</option><option value="#00000000">Transparan</option></select></div>
+    </details>
+  </div>
+
+  <button class="main" id="go" disabled>Konversi ke shape</button>
+  <div id="status"></div>
+
+  <div class="card hidden" id="result">
+    <div class="grid2">
+      <figure><figcaption>Asli</figcaption><img class="thumb" id="orig" alt="Gambar asli"></figure>
+      <figure><figcaption>Hasil shape</figcaption><canvas id="prev"></canvas></figure>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="swatches" id="swatches"></div>
+    <div class="btns">
+      <button class="alt" id="dl">Unduh .xml</button>
+      <button class="alt" id="copy">Salin XML</button>
+    </div>
+    <p class="note">Buka file XML dengan cara yang sama seperti file XML Alight Motion kamu sebelumnya. Semua layer berupa shape path biasa tanpa keyframe, jadi mudah diberi animasi.</p>
+  </div>
+</div>
+
+<script>
+// ==CORE_START==
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+function kmeansCenters(rgba,N,k){
+  const idx=[],step=Math.max(1,Math.floor(N/40000));
+  for(let i=0;i<N;i+=step) if(rgba[i*4+3]>=128) idx.push(i);
+  if(!idx.length) return null;
+  const P=idx.length, px=new Float32Array(P*3);
+  for(let j=0;j<P;j++){const i=idx[j]*4;px[j*3]=rgba[i];px[j*3+1]=rgba[i+1];px[j*3+2]=rgba[i+2];}
+  k=Math.max(1,Math.min(k,P));
+  const rnd=mulberry32(12345), c=new Float32Array(k*3);
+  const first=Math.floor(rnd()*P);
+  c[0]=px[first*3];c[1]=px[first*3+1];c[2]=px[first*3+2];
+  const d2=new Float32Array(P).fill(Infinity);
+  for(let ci=1;ci<k;ci++){
+    let sum=0;
+    for(let j=0;j<P;j++){
+      const dr=px[j*3]-c[(ci-1)*3],dg=px[j*3+1]-c[(ci-1)*3+1],db=px[j*3+2]-c[(ci-1)*3+2];
+      const d=dr*dr+dg*dg+db*db; if(d<d2[j]) d2[j]=d; sum+=d2[j];
+    }
+    let r=rnd()*sum,pick=P-1;
+    for(let j=0;j<P;j++){r-=d2[j];if(r<=0){pick=j;break;}}
+    c[ci*3]=px[pick*3];c[ci*3+1]=px[pick*3+1];c[ci*3+2]=px[pick*3+2];
+  }
+  const asg=new Int16Array(P).fill(-1);
+  for(let it=0;it<14;it++){
+    let changed=0;
+    for(let j=0;j<P;j++){
+      let best=0,bd=Infinity;
+      for(let ci=0;ci<k;ci++){
+        const dr=px[j*3]-c[ci*3],dg=px[j*3+1]-c[ci*3+1],db=px[j*3+2]-c[ci*3+2];
+        const d=dr*dr+dg*dg+db*db; if(d<bd){bd=d;best=ci;}
+      }
+      if(asg[j]!==best){asg[j]=best;changed++;}
+    }
+    const sums=new Float64Array(k*3),cnt=new Int32Array(k);
+    for(let j=0;j<P;j++){const a=asg[j];sums[a*3]+=px[j*3];sums[a*3+1]+=px[j*3+1];sums[a*3+2]+=px[j*3+2];cnt[a]++;}
+    for(let ci=0;ci<k;ci++) if(cnt[ci]){c[ci*3]=sums[ci*3]/cnt[ci];c[ci*3+1]=sums[ci*3+1]/cnt[ci];c[ci*3+2]=sums[ci*3+2]/cnt[ci];}
+    if(!changed) break;
+  }
+  return c;
+}
+
+function hex2(v){v=Math.max(0,Math.min(255,Math.round(v)));return (v<16?'0':'')+v.toString(16);}
+
+function dpSimplify(pts,eps){
+  const n=pts.length; if(n<=2) return pts.slice();
+  const keep=new Uint8Array(n); keep[0]=1; keep[n-1]=1;
+  const st=[[0,n-1]];
+  while(st.length){
+    const [s,e]=st.pop();
+    const ax=pts[s][0],ay=pts[s][1],dx=pts[e][0]-ax,dy=pts[e][1]-ay,L=Math.hypot(dx,dy);
+    let md=0,mi=-1;
+    for(let i=s+1;i<e;i++){
+      const d=L===0?Math.hypot(pts[i][0]-ax,pts[i][1]-ay):Math.abs(dy*(pts[i][0]-ax)-dx*(pts[i][1]-ay))/L;
+      if(d>md){md=d;mi=i;}
+    }
+    if(mi>0&&md>eps){keep[mi]=1;st.push([s,mi],[mi,e]);}
+  }
+  return pts.filter((_,i)=>keep[i]);
+}
+function simplifyClosed(pts,eps){
+  const n=pts.length; if(n<=4) return pts.slice();
+  let fi=0,fd=-1;
+  for(let i=1;i<n;i++){const d=(pts[i][0]-pts[0][0])**2+(pts[i][1]-pts[0][1])**2;if(d>fd){fd=d;fi=i;}}
+  const a=dpSimplify(pts.slice(0,fi+1),eps);
+  const b=dpSimplify(pts.slice(fi).concat([pts[0]]),eps);
+  return a.concat(b.slice(1,b.length-1));
+}
+function removeCollinear(pts){
+  const n=pts.length,out=[];
+  for(let i=0;i<n;i++){
+    const p=pts[(i+n-1)%n],c=pts[i],q=pts[(i+1)%n];
+    const cr=(c[0]-p[0])*(q[1]-c[1])-(c[1]-p[1])*(q[0]-c[0]);
+    const dt=(c[0]-p[0])*(q[0]-c[0])+(c[1]-p[1])*(q[1]-c[1]);
+    if(cr===0&&dt>0) continue;
+    out.push(c);
+  }
+  return out;
+}
+
+// Telusuri kontur luar dari mask biner (bw x bh, tepi sudah kosong). Mengembalikan [[x,y],...] dalam koordinat sudut-piksel lokal.
+function traceOuter(m,bw,bh){
+  const W1=bw+1,out=new Map();
+  const add=(a,b)=>{let l=out.get(a);if(!l){l=[];out.set(a,l);}l.push(b);};
+  for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){
+    if(!m[y*bw+x]) continue;
+    if(y===0||!m[(y-1)*bw+x]) add(y*W1+x,y*W1+x+1);
+    if(x===bw-1||!m[y*bw+x+1]) add(y*W1+x+1,(y+1)*W1+x+1);
+    if(y===bh-1||!m[(y+1)*bw+x]) add((y+1)*W1+x+1,(y+1)*W1+x);
+    if(x===0||!m[y*bw+x-1]) add((y+1)*W1+x,y*W1+x);
+  }
+  let best=null,bestA=-1;
+  for(const [s,list] of out){
+    while(list.length){
+      const first=list.pop(); const loop=[s]; let prev=s,cur=first,guard=0;
+      while(cur!==s&&guard++<2000000){
+        loop.push(cur);
+        const cand=out.get(cur); let ci=0;
+        if(cand.length>1){
+          const hx=(cur%W1)-(prev%W1),hy=Math.floor(cur/W1)-Math.floor(prev/W1);
+          let bc=Infinity;
+          for(let q=0;q<cand.length;q++){
+            const ox=(cand[q]%W1)-(cur%W1),oy=Math.floor(cand[q]/W1)-Math.floor(cur/W1);
+            const cr=hx*oy-hy*ox; if(cr<bc){bc=cr;ci=q;}
+          }
+        }
+        const nx=cand.splice(ci,1)[0]; prev=cur; cur=nx;
+      }
+      let a=0;
+      for(let i=0;i<loop.length;i++){
+        const v1=loop[i],v2=loop[(i+1)%loop.length];
+        const x1=v1%W1,y1=Math.floor(v1/W1),x2=v2%W1,y2=Math.floor(v2/W1);
+        a+=x1*y2-x2*y1;
+      }
+      a=Math.abs(a)/2;
+      if(a>bestA){bestA=a;best=loop;}
+    }
+  }
+  if(!best) return null;
+  return best.map(v=>[v%W1,Math.floor(v/W1)]);
+}
+
+function vectorize(rgba,w,h,o){
+  const N=w*h;
+  const cen=kmeansCenters(rgba,N,o.k);
+  if(!cen) throw new Error('Gambar kosong / seluruhnya transparan.');
+  let k=cen.length/3;
+  // gabungkan pusat warna yang nyaris sama
+  const remap=new Int16Array(k); for(let i=0;i<k;i++) remap[i]=i;
+  for(let i=0;i<k;i++){ if(remap[i]!==i) continue;
+    for(let j=i+1;j<k;j++){ if(remap[j]!==j) continue;
+      const d=Math.hypot(cen[i*3]-cen[j*3],cen[i*3+1]-cen[j*3+1],cen[i*3+2]-cen[j*3+2]);
+      if(d<18) remap[j]=i; } }
+  let labels=new Int16Array(N); const cache=new Int16Array(262144).fill(-2);
+  for(let i=0;i<N;i++){
+    if(rgba[i*4+3]<128){labels[i]=-1;continue;}
+    const r=rgba[i*4],g=rgba[i*4+1],b=rgba[i*4+2];
+    const key=((r>>2)<<12)|((g>>2)<<6)|(b>>2);
+    let L=cache[key];
+    if(L===-2){
+      let best=0,bd=Infinity;
+      for(let ci=0;ci<k;ci++){const dr=r-cen[ci*3],dg=g-cen[ci*3+1],db=b-cen[ci*3+2];const d=dr*dr+dg*dg+db*db;if(d<bd){bd=d;best=ci;}}
+      L=remap[best]; cache[key]=L;
+    }
+    labels[i]=L;
+  }
+  // filter modus 3x3 (hilangkan bintik & tepi anti-alias)
+  for(let pass=0;pass<o.smooth;pass++){
+    const nl=new Int16Array(labels), cnt=new Int16Array(k+1);
+    for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+      const i=y*w+x, cur=labels[i]; if(cur<0) continue;
+      cnt.fill(0); let bestL=cur,bestC=0;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+        const L=labels[i+dy*w+dx]; if(L<0) continue;
+        const c=++cnt[L]; if(c>bestC){bestC=c;bestL=L;}
+      }
+      if(cnt[cur]<bestC) nl[i]=bestL;
+    }
+    labels=nl;
+  }
+  // warna akhir tiap label = rata-rata piksel asli
+  const sum=new Float64Array(k*3),sc=new Int32Array(k);
+  for(let i=0;i<N;i++){const L=labels[i];if(L<0)continue;sum[L*3]+=rgba[i*4];sum[L*3+1]+=rgba[i*4+1];sum[L*3+2]+=rgba[i*4+2];sc[L]++;}
+  const colors=[];
+  for(let L=0;L<k;L++) colors.push(sc[L]?'#'+hex2(sum[L*3]/sc[L])+hex2(sum[L*3+1]/sc[L])+hex2(sum[L*3+2]/sc[L]):'#000000');
+  // komponen terhubung (8-arah)
+  const comp=new Int32Array(N).fill(-1), comps=[], stack=new Int32Array(N);
+  for(let s=0;s<N;s++){
+    if(labels[s]<0||comp[s]>=0) continue;
+    const id=comps.length,L=labels[s]; let sp=0,count=0,minx=w,miny=h,maxx=0,maxy=0;
+    stack[sp++]=s; comp[s]=id;
+    while(sp){
+      const p=stack[--sp],x=p%w,y=(p-x)/w; count++;
+      if(x<minx)minx=x; if(x>maxx)maxx=x; if(y<miny)miny=y; if(y>maxy)maxy=y;
+      for(let dy=-1;dy<=1;dy++){const yy=y+dy; if(yy<0||yy>=h) continue;
+        for(let dx=-1;dx<=1;dx++){const xx=x+dx; if(xx<0||xx>=w||(!dx&&!dy)) continue;
+          const q=yy*w+xx; if(comp[q]<0&&labels[q]===L){comp[q]=id;stack[sp++]=q;}}}
+    }
+    comps.push({id,label:L,count,minx,miny,maxx,maxy,first:s});
+  }
+  // label latar
+  let bgLabel=-1;
+  if(o.removeBg){
+    const t=new Int32Array(k+1);
+    for(let x=0;x<w;x++){ if(labels[x]>=0)t[labels[x]]++; if(labels[(h-1)*w+x]>=0)t[labels[(h-1)*w+x]]++; }
+    for(let y=0;y<h;y++){ if(labels[y*w]>=0)t[labels[y*w]]++; if(labels[y*w+w-1]>=0)t[labels[y*w+w-1]]++; }
+    let bt=0; for(let L=0;L<k;L++) if(t[L]>bt){bt=t[L];bgLabel=L;}
+  }
+  // isi lubang
+  const items=[];
+  for(const c of comps){
+    if(c.count<o.minArea) continue;
+    if(o.removeBg&&c.label===bgLabel&&(c.minx===0||c.miny===0||c.maxx===w-1||c.maxy===h-1)) continue;
+    const bw=c.maxx-c.minx+3,bh=c.maxy-c.miny+3;
+    const m=new Uint8Array(bw*bh);
+    for(let y=c.miny;y<=c.maxy;y++)for(let x=c.minx;x<=c.maxx;x++) if(comp[y*w+x]===c.id) m[(y-c.miny+1)*bw+(x-c.minx+1)]=1;
+    const ext=new Uint8Array(bw*bh),st=[0]; ext[0]=1;
+    while(st.length){
+      const p=st.pop(),x=p%bw,y=(p-x)/bw;
+      if(x>0&&!ext[p-1]&&!m[p-1]){ext[p-1]=1;st.push(p-1);}
+      if(x<bw-1&&!ext[p+1]&&!m[p+1]){ext[p+1]=1;st.push(p+1);}
+      if(y>0&&!ext[p-bw]&&!m[p-bw]){ext[p-bw]=1;st.push(p-bw);}
+      if(y<bh-1&&!ext[p+bw]&&!m[p+bw]){ext[p+bw]=1;st.push(p+bw);}
+    }
+    let area=0; const filled=new Uint8Array(bw*bh);
+    for(let i=0;i<bw*bh;i++) if(!ext[i]){filled[i]=1;area++;}
+    items.push({c,bw,bh,filled,area,fx:c.first%w,fy:Math.floor(c.first/w)});
+  }
+  items.sort((a,b)=>b.area-a.area);
+  // hierarki + buang bentuk yang berwarna sama dengan induknya
+  const kept=[];
+  for(const it of items){
+    let parent=-1;
+    for(let j=kept.length-1;j>=0;j--){
+      const a=kept[j];
+      if(it.fx>=a.c.minx&&it.fx<=a.c.maxx&&it.fy>=a.c.miny&&it.fy<=a.c.maxy&&
+         a.filled[(it.fy-a.c.miny+1)*a.bw+(it.fx-a.c.minx+1)]){parent=j;break;}
+    }
+    if(parent>=0&&kept[parent].c.label===it.c.label) continue;
+    it.parent=parent; it.idx=kept.length; kept.push(it);
+    if(kept.length>=o.maxShapes) break;
+  }
+  const shapes=[];
+  for(const it of kept){
+    const c=it.c;
+    let loop=traceOuter(it.filled,it.bw,it.bh);
+    if(!loop||loop.length<3) { it.drop=true; continue; }
+    loop=loop.map(p=>[p[0]+c.minx-1,p[1]+c.miny-1]);
+    loop=removeCollinear(loop);
+    let pts=simplifyClosed(loop,o.eps);
+    if(pts.length<3) pts=loop;
+    shapes.push({color:colors[c.label],pts,area:it.area,parent:it.parent,idx:it.idx});
+  }
+  // root + keturunan
+  const rootOf={};
+  for(const s of shapes){ rootOf[s.idx]=(s.parent<0||rootOf[s.parent]===undefined)?s.idx:rootOf[s.parent]; }
+  const palette=colors.filter((_,L)=>sc[L]>0);
+  return {w,h,shapes,rootOf,palette};
+}
+
+function pathFromPts(pts,curve,cornerDeg){
+  const f=v=>String(Math.round(v*100)/100), n=pts.length;
+  const P=(p)=>f(p[0])+' '+f(p[1]);
+  if(!curve||n<4){
+    let d='M '+P(pts[0]); for(let i=1;i<n;i++) d+=' L '+P(pts[i]); return d+' L '+P(pts[0]);
+  }
+  const ang=[],tan=[],corner=[];
+  for(let i=0;i<n;i++){
+    const p=pts[(i+n-1)%n],c=pts[i],q=pts[(i+1)%n];
+    const ax=c[0]-p[0],ay=c[1]-p[1],bx=q[0]-c[0],by=q[1]-c[1];
+    const la=Math.hypot(ax,ay)||1,lb=Math.hypot(bx,by)||1;
+    const cos=Math.max(-1,Math.min(1,(ax*bx+ay*by)/(la*lb)));
+    ang.push(Math.acos(cos)*180/Math.PI);
+    const tx=q[0]-p[0],ty=q[1]-p[1],lt=Math.hypot(tx,ty)||1;
+    tan.push([tx/lt,ty/lt]);
+    corner.push(ang[i]>cornerDeg);
+  }
+  let s=0; for(let i=0;i<n;i++) if(corner[i]){s=i;break;}
+  const R=[],T=[],C=[];
+  for(let i=0;i<n;i++){const j=(s+i)%n;R.push(pts[j]);T.push(tan[j]);C.push(corner[j]);}
+  let d='M '+P(R[0]);
+  for(let i=0;i<n;i++){
+    const a=R[i],b=R[(i+1)%n],last=(i===n-1);
+    const ca=C[i],cb=C[(i+1)%n];
+    if(ca&&cb){ d+=' L '+P(b); continue; }
+    const len=Math.hypot(b[0]-a[0],b[1]-a[1])/3;
+    const c1=ca?[a[0]+(b[0]-a[0])/3,a[1]+(b[1]-a[1])/3]:[a[0]+T[i][0]*len,a[1]+T[i][1]*len];
+    const t2=T[(i+1)%n];
+    const c2=cb?[b[0]-(b[0]-a[0])/3,b[1]-(b[1]-a[1])/3]:[b[0]-t2[0]*len,b[1]-t2[1]*len];
+    if(last){
+      // kurva terakhir tidak boleh berakhir persis di titik awal (Alight Motion mengubahnya jadi garis lurus)
+      const dx=a[0]-b[0],dy=a[1]-b[1],dl=Math.hypot(dx,dy)||1;
+      const e=[b[0]+dx/dl*0.06,b[1]+dy/dl*0.06];
+      d+=' C '+P(c1)+', '+P(c2)+', '+P(e)+' L '+P(b);
+    } else d+=' C '+P(c1)+', '+P(c2)+', '+P(b);
+  }
+  return d;
+}
+
+function layout(res,o){
+  const sc=Math.min((o.W-2*o.margin)/res.w,(o.H-2*o.margin)/res.h);
+  const ox=(o.W-res.w*sc)/2,oy=(o.H-res.h*sc)/2;
+  const conv=s=>{
+    const pts=s.pts.map(p=>[ox+p[0]*sc,oy+p[1]*sc]);
+    let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+    for(const p of pts){if(p[0]<x0)x0=p[0];if(p[0]>x1)x1=p[0];if(p[1]<y0)y0=p[1];if(p[1]>y1)y1=p[1];}
+    return {color:s.color,d:pathFromPts(pts,o.curve,o.corner),cx:(x0+x1)/2,cy:(y0+y1)/2,idx:s.idx};
+  };
+  const conv_all=res.shapes.map(conv);
+  const byRoot=new Map();
+  conv_all.forEach((s,i)=>{const r=res.rootOf[res.shapes[i].idx];if(!byRoot.has(r))byRoot.set(r,[]);byRoot.get(r).push(s);});
+  const items=[]; let groups=0,nodes=0;
+  for(const [r,list] of byRoot){
+    if(o.group&&list.length>1){ items.push({type:'group',members:list,cx:list[0].cx,cy:list[0].cy}); groups++; }
+    else for(const s of list) items.push({type:'shape',s});
+    nodes+=list.length;
+  }
+  return {items,groups,count:conv_all.length};
+}
+
+function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+function buildXML(lay,o){
+  let id=1000;
+  const T=o.dur, W=o.W, H=o.H;
+  const shapeXml=(label,s,ind)=>{
+    id++;
+    return `${ind}<shape id="${id}" label="${esc(label)}" startTime="0" endTime="${T}" fillType="color" mediaFillMode="stretch">
+${ind}  <transform>
+${ind}    <location value="0.000000,0.000000,0.000000" />
+${ind}  </transform>
+${ind}  <fillColor value="#ff${s.color.slice(1)}" />
+${ind}  <path d="${s.d}" />
+${ind}</shape>
+`;
+  };
+  let body='',sn=0,gn=0;
+  for(const it of lay.items){
+    if(it.type==='shape'){ sn++; body+=shapeXml('Bentuk '+sn,it.s,'  '); }
+    else {
+      gn++; id++; const gid=id;
+      let inner=''; it.members.forEach((m,i)=>{inner+=shapeXml(i===0?'Utama '+gn:'Lubang/isi '+gn+'.'+i,m,'      ');});
+      body+=`  <embedScene id="${gid}" label="Grup ${gn}" startTime="0" endTime="${T}" fillType="intrinsic" outTime="${T}" mediaFillMode="stretch">
+    <transform>
+      <location value="${(W/2).toFixed(6)},${(H/2).toFixed(6)},0.000000" />
+      <pivot value="${Math.round((it.cx-W/2)*100)/100},${Math.round((it.cy-H/2)*100)/100}" />
+    </transform>
+    <fillColor value="#ff000000" />
+    <scene title="" width="${W}" height="${H}" exportWidth="${W}" exportHeight="${H}" precompose="dynamicResolution" bgcolor="#00000000" totalTime="${T}" fps="60" modifiedTime="0" amver="1028417" ffver="106" am="com.alightcreative.motion/5.0.273.1028417" amplatform="android" retime="off" retimeAdaptFPS="false">
+${inner}    </scene>
+  </embedScene>
+`;
+    }
+  }
+  return `<?xml version='1.0' encoding='UTF-8' ?>
+<scene title="${esc(o.title||'Gambar ke Shape')}" width="${W}" height="${H}" exportWidth="${W}" exportHeight="${H}" precompose="dynamicResolution" bgcolor="${o.sceneBg}" totalTime="${T}" fps="60" amver="1028417" ffver="106" am="com.alightcreative.motion/5.0.273.1028417" amplatform="android" retime="freeze" retimeAdaptFPS="false">
+${body}</scene>
+`;
+}
+// ==CORE_END==
+
+// ---------------- UI ----------------
+(function(){
+  if(typeof document==='undefined') return;
+  const $=id=>document.getElementById(id);
+  let srcImg=null,srcName='gambar',lastXml='',lastLay=null,lastOpts=null;
+
+  const bindVal=(id,fmt)=>{const el=$(id),out=$(id+'v');const u=()=>{out.textContent=fmt?fmt(el.value):el.value;};el.addEventListener('input',u);u();};
+  bindVal('k');bindVal('eps',v=>(v/10).toFixed(1));bindVal('minArea');bindVal('smooth');bindVal('corner',v=>v+'°');
+
+  $('file').addEventListener('change',e=>{
+    const f=e.target.files&&e.target.files[0]; if(!f) return;
+    srcName=f.name.replace(/\.[^.]+$/,'')||'gambar';
+    const url=URL.createObjectURL(f), img=new Image();
+    img.onload=()=>{srcImg=img;$('orig').src=url;$('go').disabled=false;
+      $('drop').classList.add('has');$('dropText').innerHTML='<strong>'+srcName.replace(/[<>&]/g,'')+'</strong><br>'+img.naturalWidth+'×'+img.naturalHeight+' px. Ketuk untuk ganti.';
+      setStatus('');};
+    img.onerror=()=>setStatus('Gambar tidak bisa dibaca.',true);
+    img.src=url;
+  });
+
+  function setStatus(t,err){const s=$('status');s.textContent=t;s.className=err?'err':'';}
+  const num=(id,def)=>{const v=parseFloat($(id).value);return isFinite(v)?v:def;};
+
+  function readOpts(){
+    return {
+      k:num('k',6),eps:num('eps',10)/10,minArea:num('minArea',15),smooth:num('smooth',1),
+      curve:$('curve').checked,corner:num('corner',40),removeBg:$('removeBg').checked,group:$('group').checked,
+      maxShapes:Math.max(5,num('maxShapes',400)),W:Math.round(num('W',1080)),H:Math.round(num('H',1350)),
+      margin:num('margin',40),dur:Math.round(num('dur',3000)),sceneBg:$('sceneBg').value,
+      detail:num('detail',600),title:srcName
+    };
+  }
+
+  $('go').addEventListener('click',()=>{
+    if(!srcImg) return;
+    $('go').disabled=true; setStatus('Memproses… mohon tunggu.');
+    setTimeout(()=>{
+      try{
+        const o=readOpts();
+        const sc=Math.min(1,o.detail/Math.max(srcImg.naturalWidth,srcImg.naturalHeight));
+        const w=Math.max(8,Math.round(srcImg.naturalWidth*sc)),h=Math.max(8,Math.round(srcImg.naturalHeight*sc));
+        const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+        const cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(srcImg,0,0,w,h);
+        const data=cx.getImageData(0,0,w,h).data;
+        const t0=performance.now();
+        const res=vectorize(data,w,h,o);
+        const lay=layout(res,o);
+        lastXml=buildXML(lay,o); lastLay=lay; lastOpts=o;
+        draw(lay,o);
+        const kb=Math.round(lastXml.length/1024);
+        $('stats').innerHTML='<span class="chip">'+lay.count+' shape</span><span class="chip">'+lay.groups+' grup</span><span class="chip">'+kb+' KB</span><span class="chip">'+Math.round(performance.now()-t0)+' ms</span>';
+        $('swatches').innerHTML=res.palette.map(c=>'<span class="sw" title="'+c+'" style="background:'+c+'"></span>').join('');
+        $('result').classList.remove('hidden');
+        $('result').scrollIntoView({behavior:'smooth',block:'start'});
+        setStatus(lay.count>=o.maxShapes?'Batas maks. shape tercapai; bagian kecil mungkin tidak ikut. Naikkan batas atau naikkan "Abaikan bintik".':'Selesai.');
+      }catch(err){ setStatus(err.message||String(err),true); }
+      $('go').disabled=false;
+    },40);
+  });
+
+  function draw(lay,o){
+    const cv=$('prev');cv.width=o.W;cv.height=o.H;const c=cv.getContext('2d');
+    c.clearRect(0,0,o.W,o.H);
+    if(o.sceneBg!=='#00000000'){c.fillStyle=o.sceneBg==='#ffffffff'?'#fff':'#000';c.fillRect(0,0,o.W,o.H);}
+    for(const it of lay.items){
+      const list=it.type==='group'?it.members:[it.s];
+      for(const s of list){c.fillStyle=s.color;c.fill(new Path2D(s.d));}
+    }
+  }
+
+  $('dl').addEventListener('click',()=>{
+    if(!lastXml) return;
+    const b=new Blob([lastXml],{type:'application/xml'}),a=document.createElement('a');
+    a.href=URL.createObjectURL(b);a.download=srcName+'_shape.xml';document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+  });
+  $('copy').addEventListener('click',async()=>{
+    if(!lastXml) return;
+    try{await navigator.clipboard.writeText(lastXml);setStatus('XML disalin ke papan klip.');}
+    catch(e){setStatus('Gagal menyalin; gunakan tombol Unduh.',true);}
+  });
+})();
+</script>
+</body>
+</html>
